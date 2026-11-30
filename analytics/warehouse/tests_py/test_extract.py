@@ -64,6 +64,7 @@ MARKERS = {
     "chat_text": "markerchat my wife Olena likes roses",
     "chat_reply": "markerreply roses",
     "gift_code": "MARKERCODE000001",
+    "promo_code": "TRY-MARKERX1",
     "gift_email": "marker.gift@gmail.com",
 }
 
@@ -81,6 +82,8 @@ insert into products (id, title, brand, gender, fragrance_family, fragrance_fami
 values (1, 'Rose', 'Jassmin', 'women', 'Квіткові', '{{Квіткові}}', 499, 10, 1, 'rose', 'J001');
 insert into product_variants (id, product_id, volume_ml, price, stock_quantity, track_stock)
 values (1, 1, 10, 199, 0, false), (2, 1, 50, 899, 4, true);
+insert into discounts (slug, code, kind, value, max_redemptions)
+values ('tester-followup-1', '{MARKERS["promo_code"]}', 'percent', 10, 1);
 insert into users (id, full_name, email, password_hash, phone, city, marketing_opt_in, created_at)
 values (1, '{MARKERS["name"]}', '{MARKERS["email"]}', '{MARKERS["password_hash"]}',
         '{MARKERS["phone"]}', 'Київ', true, '2026-01-01T10:00:00Z');
@@ -94,7 +97,7 @@ insert into user_events (event_id, user_id, anonymous_id, session_id, event_type
 values
   ('00000000-0000-7000-8000-000000000011', 1, '{MARKERS["visitor_cookie"]}',
    '00000000-0000-7000-8000-000000000001', 'page_view', null,
-   '{{"path": "/uk/verify-email?token={MARKERS["reset_token"]}"}}',
+   '{{"path": "/uk/verify-email?token={MARKERS["reset_token"]}", "discount_code": "{MARKERS["promo_code"]}"}}',
    'https://mail.google.com/mail/u/0/{MARKERS["referrer_path"]}', 'mobile', '2026-01-02T10:01:00Z'),
   ('00000000-0000-7000-8000-000000000012', 1, '{MARKERS["visitor_cookie"]}',
    '00000000-0000-7000-8000-000000000001', 'search', null,
@@ -310,9 +313,17 @@ def test_pseudonyms_keep_identity_and_test_flags(env: Env):
             ).fetchall()
         }
         landing = conn.execute("select landing_page from raw.sessions").fetchone()
+        code = conn.execute(
+            "select code from raw.discounts where slug = 'tester-followup-1'"
+        ).fetchone()
+        event_code = conn.execute(
+            "select event_properties::json ->> 'discount_code' from raw.user_events"
+            " where event_type = 'page_view'"
+        ).fetchone()
     assert user_email and user_email[0].endswith("@pseudonym.invalid")
     assert order_emails["1"] == user_email[0]  # The same person's email, the same pseudonym.
     assert phone == ("present",)
+    assert code and code[0] and code == event_code  # A personal code (#191), hashed alike.
     assert len(anon) == 1  # One visitor across sessions and events.
     assert landing == ("/uk/reset-password",)
 

@@ -29,7 +29,9 @@ TABLES: dict[str, dict[str, Transform]] = {
         "track_stock": C, "created_at": C,
     },
     "discounts": {
-        "id": C, "slug": C, "code": C, "kind": C, "value": C, "scope_volumes_ml": C,
+        "id": C, "slug": C,
+        "code": Transform.CODE_PSEUDONYM,
+        "kind": C, "value": C, "scope_volumes_ml": C,
         "scope_product_public_ids": C, "scope_pack_size": C, "min_quantity": C, "max_sets": C,
         "starts_at": C, "ends_at": C, "max_redemptions": C, "redemption_count": C, "active": C,
         "created_at": C, "updated_at": C,

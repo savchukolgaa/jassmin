@@ -29,6 +29,8 @@ class Transform(Enum):
     """A keyed hash of the normalised email, as ``<hash>@pseudonym.invalid``."""
     ID_PSEUDONYM = "id_pseudonym"
     """A keyed hash of an identifier (the visitor cookie)."""
+    CODE_PSEUDONYM = "code_pseudonym"
+    """A keyed hash of a promo code: a personal one (#191) is redeemable by whoever reads it."""
     PRESENCE = "presence"
     """``present`` when there is a value, else null: keeps a "has a phone" flag, not the phone."""
     PATH_ONLY = "path_only"
@@ -65,6 +67,16 @@ def id_pseudonym(value: str | None, key: bytes) -> str | None:
     return _digest(key, "id:" + value.strip())
 
 
+def code_pseudonym(value: str | None, key: bytes) -> str | None:
+    """The same hash for a discount's code and an event's ``discount_code``, whatever the case.
+
+    Upper case, like the codes themselves, so staging's ``upper()`` leaves it as is.
+    """
+    if value is None or not value.strip():
+        return None
+    return _digest(key, "code:" + value.strip().upper()).upper()
+
+
 def presence(value: str | None) -> str | None:
     return "present" if value is not None and value.strip() else None
 
@@ -87,12 +99,13 @@ def origin_only(value: str | None) -> str | None:
     return urlunsplit((parts.scheme, parts.netloc.rpartition("@")[2], "", "", ""))
 
 
-def event_properties(value: str | None) -> str | None:
+def event_properties(value: str | None, key: bytes) -> str | None:
     """The event's properties (#129) without anything a person could have typed.
 
     The contract is strict objects of ids, numbers, enums and catalogue labels; its only free text is
     ``search.query`` (reserved, always null today) and a page's ``path``, whose query string can hold
-    a reset or unsubscribe token. So: ``query`` → null, ``path`` → path only. Perfumer events never
+    a reset or unsubscribe token. ``discount_code`` can be a customer's personal code (#191). So:
+    ``query`` → null, ``path`` → path only, ``discount_code`` → its pseudonym. Perfumer events never
     hold text (#166). Anything that isn't a JSON object is dropped.
     """
     if value is None:
@@ -107,6 +120,9 @@ def event_properties(value: str | None) -> str | None:
         properties["query"] = None
     if isinstance(properties.get("path"), str):
         properties["path"] = path_only(properties["path"])
+    if "discount_code" in properties:
+        code = properties["discount_code"]
+        properties["discount_code"] = code_pseudonym(code, key) if isinstance(code, str) else None
     return json.dumps(properties, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -120,6 +136,8 @@ def apply(transform: Transform, value: str | None, key: bytes) -> str | None:
             return email_pseudonym(value, key)
         case Transform.ID_PSEUDONYM:
             return id_pseudonym(value, key)
+        case Transform.CODE_PSEUDONYM:
+            return code_pseudonym(value, key)
         case Transform.PRESENCE:
             return presence(value)
         case Transform.PATH_ONLY:
@@ -127,7 +145,7 @@ def apply(transform: Transform, value: str | None, key: bytes) -> str | None:
         case Transform.ORIGIN_ONLY:
             return origin_only(value)
         case Transform.EVENT_PROPERTIES:
-            return event_properties(value)
+            return event_properties(value, key)
 
 
 def pseudonym_key(raw: str | None) -> bytes:

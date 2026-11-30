@@ -320,7 +320,8 @@ shows the **real** shop (#183), which needs one controlled exception, with these
   table and column that may be read and how it's changed: names, password hashes, phones, guest
   phones, addresses, waybill numbers, staff notes and payment callbacks are never read; emails and
   the visitor cookie become keyed pseudonyms (HMAC with a secret key), so a guest's repeat orders
-  are still one customer; a phone becomes "has a phone"; URLs lose their query strings (reset and
+  are still one customer; promo codes are hashed too, since a tester follow-up's code (#191) is
+  personal; a phone becomes "has a phone"; URLs lose their query strings (reset and
   unsubscribe tokens) and referrers keep only their site. AI perfumer chats (#180), gift card codes
   and every table not listed are never read. A column added to the app later is invisible to the
   warehouse until someone adds it to the allow-list. City stays: it's an ML feature.

@@ -159,7 +159,8 @@ public.*             allow-listed columns only    text, #131's      --target pro
   guest phones, addresses, waybill numbers, staff notes); `email_pseudonym` (HMAC of
   `lower(trim(email))` with `WH_PSEUDONYM_KEY`, as `<hash>@pseudonym.invalid`, or `@example.com` for
   test accounts, so staging still drops them and a guest's orders stay one customer);
-  `id_pseudonym` (the visitor cookie); `presence` (a phone becomes `present`); `path_only` and
+  `id_pseudonym` (the visitor cookie); `code_pseudonym` (a promo code, which can be personal, #191;
+  an event's `discount_code` gets the same hash); `presence` (a phone becomes `present`); `path_only` and
   `origin_only` (URLs without query strings, which can hold tokens; referrers as their site only);
   `event_properties` (`path` without its query, `search.query` null). Payments' provider id and
   callback, and every table not listed (AI perfumer chats, gift cards, auth tokens, ...), are never

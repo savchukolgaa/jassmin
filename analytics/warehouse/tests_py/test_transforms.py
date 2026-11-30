@@ -5,6 +5,7 @@ import pytest
 from extract.transforms import (
     Transform,
     apply,
+    code_pseudonym,
     email_pseudonym,
     event_properties,
     id_pseudonym,
@@ -43,6 +44,17 @@ def test_id_pseudonym_is_stable_and_keyed():
     assert id_pseudonym(None, KEY) is None
 
 
+def test_code_pseudonym_hides_the_code_and_matches_events():
+    value = code_pseudonym("TRY-7KQ2M9XD", KEY)
+    assert value is not None and "7KQ2M9XD" not in value and value == value.upper()
+    assert value == code_pseudonym(" try-7kq2m9xd ", KEY)
+    assert value != code_pseudonym("TRY-7KQ2M9XD", OTHER_KEY)
+    assert code_pseudonym(None, KEY) is None
+    event = json.loads(event_properties('{"discount_code": "TRY-7KQ2M9XD"}', KEY) or "")
+    assert event == {"discount_code": value}
+    assert event_properties('{"discount_code": null}', KEY) == '{"discount_code":null}'
+
+
 def test_presence_keeps_only_whether_there_is_a_value():
     assert presence("+380501234567") == "present"
     assert presence(None) is None
@@ -76,15 +88,15 @@ def test_origin_only_keeps_scheme_and_host(value, expected):
 
 
 def test_event_properties_drop_free_text():
-    page = json.loads(event_properties('{"path": "/uk/verify-email?token=SECRET"}') or "")
+    page = json.loads(event_properties('{"path": "/uk/verify-email?token=SECRET"}', KEY) or "")
     assert page == {"path": "/uk/verify-email"}
-    search = json.loads(event_properties('{"search_id": "x", "query": "Olena", "page": 1}') or "")
+    search = json.loads(event_properties('{"search_id": "x", "query": "Olena", "page": 1}', KEY) or "")
     assert search == {"search_id": "x", "query": None, "page": 1}
     perfumer = '{"reply_id": "r", "turn": 1, "pick_ids": ["a"]}'
-    assert json.loads(event_properties(perfumer) or "") == json.loads(perfumer)
-    assert event_properties("not json") is None
-    assert event_properties('"a string"') is None
-    assert event_properties(None) is None
+    assert json.loads(event_properties(perfumer, KEY) or "") == json.loads(perfumer)
+    assert event_properties("not json", KEY) is None
+    assert event_properties('"a string"', KEY) is None
+    assert event_properties(None, KEY) is None
 
 
 def test_apply_dispatches_every_transform():
